@@ -1,0 +1,20 @@
+{
+  "name": "smart-energy-monitor",
+  "version": "1.0.0",
+  "description": "Hệ thống quản lý và giám sát điện năng tiêu thụ trong gia đình - Niên Luận II",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "setup-db": "node setup_db.js",
+    "import-data": "node import_smart_home.js"
+  },
+  "dependencies": {
+    "docx": "^9.7.1",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "mqtt": "^5.15.2",
+    "mysql2": "^3.23.0",
+    "ws": "^8.16.0",
+    "xml2js": "^0.6.2"
+  }
+}

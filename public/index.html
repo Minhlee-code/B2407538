@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Smart Energy Monitor - Đại học Cần Thơ</title>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f4f8; color: #333; }
+
+        /* ===== HEADER ===== */
+        .header { background: linear-gradient(135deg, #1e3c72, #2a5298); color: white; padding: 18px 24px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.15); position: sticky; top: 0; z-index: 100; }
+        .header h1 { font-size: 20px; text-transform: uppercase; letter-spacing: 1px; }
+        .header p { font-size: 13px; opacity: 0.85; margin-top: 3px; }
+
+        /* ===== NAV TABS ===== */
+        .nav { display: flex; justify-content: center; gap: 4px; background: #162d5a; padding: 8px 16px; }
+        .nav button { background: transparent; border: none; color: rgba(255,255,255,0.6); padding: 8px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s; }
+        .nav button.active, .nav button:hover { background: rgba(255,255,255,0.15); color: #fff; }
+
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .page { display: none; }
+        .page.active { display: block; }
+
+        /* ===== CARDS ===== */
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .summary-card { background: white; padding: 18px 16px; border-radius: 10px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.04); transition: transform 0.2s; border-left: 5px solid #ccc; }
+        .summary-card:hover { transform: translateY(-2px); }
+        .summary-card h3 { font-size: 12px; color: #888; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px; }
+        .summary-card .value { font-size: 26px; font-weight: bold; }
+        .summary-card .unit { font-size: 13px; color: #999; }
+
+        .bc-blue { border-left-color: #2196F3; } .bc-blue .value { color: #1565C0; }
+        .bc-green { border-left-color: #4CAF50; } .bc-green .value { color: #2E7D32; }
+        .bc-orange { border-left-color: #FF9800; } .bc-orange .value { color: #E65100; }
+        .bc-purple { border-left-color: #9C27B0; } .bc-purple .value { color: #6A1B9A; }
+        .bc-red { border-left-color: #E91E63; } .bc-red .value { color: #AD1457; }
+        .bc-teal { border-left-color: #009688; } .bc-teal .value { color: #00695C; }
+
+        /* ===== ALERTS ===== */
+        .alert-box { background: #ffebee; border-left: 6px solid #f44336; padding: 14px 18px; margin-bottom: 20px; border-radius: 6px; font-weight: 600; color: #c62828; display: none; animation: shake 0.4s ease-in-out; }
+        @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+
+        /* ===== DEVICE LIST ===== */
+        .device-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .device-card { background: white; border-radius: 10px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+        .device-card h4 { font-size: 15px; margin-bottom: 12px; color: #1a1a1a; display: flex; align-items: center; gap: 8px; }
+        .device-card h4 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+        .dot-on { background: #4CAF50; box-shadow: 0 0 6px #4CAF50; }
+        .dot-off { background: #ccc; }
+        .device-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+        .device-stats .stat { text-align: center; padding: 8px; background: #f8f9fa; border-radius: 6px; }
+        .device-stats .stat label { display: block; font-size: 11px; color: #888; text-transform: uppercase; }
+        .device-stats .stat span { font-size: 18px; font-weight: bold; }
+
+        /* ===== CHARTS ===== */
+        .chart-box { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.04); margin-bottom: 20px; }
+        .chart-box h3 { font-size: 14px; color: #555; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+        /* ===== STATS TABLE ===== */
+        .stats-controls { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+        .stats-controls button, .stats-controls select { padding: 8px 16px; border-radius: 6px; border: 1px solid #ddd; background: white; cursor: pointer; font-size: 13px; }
+        .stats-controls button.active { background: #1e3c72; color: white; border-color: #1e3c72; }
+        table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+        th { background: #f5f7fa; padding: 12px; text-align: left; font-size: 12px; text-transform: uppercase; color: #666; letter-spacing: 0.5px; }
+        td { padding: 10px 12px; border-top: 1px solid #f0f0f0; font-size: 13px; }
+        tr:hover td { background: #f9fbff; }
+
+        /* ===== ALERTS LIST ===== */
+        .alert-list { list-style: none; }
+        .alert-list li { background: white; padding: 12px 16px; border-radius: 8px; margin-bottom: 8px; border-left: 4px solid #f44336; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
+        .alert-list li .alert-time { font-size: 11px; color: #999; }
+        .alert-list li .alert-msg { font-size: 13px; margin-top: 4px; }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .summary-grid { grid-template-columns: repeat(2, 1fr); }
+            .device-grid { grid-template-columns: 1fr; }
+            .nav button { padding: 6px 12px; font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Smart Energy Monitor</h1>
+        <p>Hệ thống Quản lý & Giám sát Điện năng Tiêu thụ trong Gia đình • Lê Hoàng Minh (B2407538) • GVHD: Hà Duy An</p>
+        <div style="margin-top:8px;display:flex;gap:12px;justify-content:center;align-items:center;font-size:12px;">
+            <span id="mqttStatus" style="padding:3px 10px;border-radius:12px;background:rgba(255,255,255,0.15);">MQTT: ...</span>
+            <button id="notifBtn" onclick="requestNotifPermission()" style="padding:3px 10px;border-radius:12px;border:1px solid rgba(255,255,255,0.4);background:transparent;color:white;cursor:pointer;font-size:12px;">🔔 Bật thông báo</button>
+        </div>
+    </div>
+
+    <div class="nav">
+        <button class="active" onclick="showPage('dashboard', this)">Dashboard</button>
+        <button onclick="showPage('statistics', this)">Thống kê</button>
+        <button onclick="showPage('history', this)">Lịch sử</button>
+        <button onclick="showPage('alerts', this)">Cảnh báo</button>
+    </div>
+
+    <div class="container">
+        <!-- ===== PAGE: DASHBOARD ===== -->
+        <div id="page-dashboard" class="page active">
+            <div id="alertBox" class="alert-box"></div>
+
+            <div class="summary-grid" id="summaryCards">
+                <div class="summary-card bc-teal">
+                    <h3>Tổng công suất</h3>
+                    <div><span class="value" id="totalPower">0</span> <span class="unit">W</span></div>
+                </div>
+                <div class="summary-card bc-orange">
+                    <h3>Tổng tiêu thụ</h3>
+                    <div><span class="value" id="totalEnergy">0</span> <span class="unit">kWh</span></div>
+                </div>
+                <div class="summary-card bc-red">
+                    <h3>Tiền điện dự kiến</h3>
+                    <div><span class="value" id="totalCost">0</span> <span class="unit">VNĐ</span></div>
+                </div>
+                <div class="summary-card bc-purple">
+                    <h3>Thiết bị hoạt động</h3>
+                    <div><span class="value" id="activeDevices">0</span> <span class="unit">thiết bị</span></div>
+                </div>
+                <div class="summary-card bc-green">
+                    <h3>Cảnh báo chưa đọc</h3>
+                    <div><span class="value" id="unreadAlerts">0</span></div>
+                </div>
+            </div>
+
+            <h3 style="font-size:14px;color:#555;margin-bottom:12px;text-transform:uppercase;letter-spacing:0.5px;">Thiết bị đang hoạt động</h3>
+            <div class="device-grid" id="deviceGrid"></div>
+
+            <div class="chart-box">
+                <h3>Xu hướng Công suất Tiêu thụ Tổng hợp (Real-time)</h3>
+                <div id="liveChart"></div>
+            </div>
+        </div>
+
+        <!-- ===== PAGE: STATISTICS ===== -->
+        <div id="page-statistics" class="page">
+            <div class="stats-controls">
+                <select id="statsDevice" onchange="loadStatistics()">
+                    <option value="">-- Chọn thiết bị --</option>
+                </select>
+                <button class="active" onclick="setStatsPeriod('day', this)">Ngày</button>
+                <button onclick="setStatsPeriod('week', this)">Tuần</button>
+                <button onclick="setStatsPeriod('month', this)">Tháng</button>
+            </div>
+            <div class="chart-box">
+                <h3>Thống kê Công suất theo thời gian</h3>
+                <div id="statsChart"></div>
+            </div>
+            <div class="chart-box" style="margin-top:16px;">
+                <h3>Thống kê Điện năng tiêu thụ</h3>
+                <div id="energyChart"></div>
+            </div>
+        </div>
+
+        <!-- ===== PAGE: HISTORY ===== -->
+        <div id="page-history" class="page">
+            <div class="stats-controls">
+                <select id="historyDevice" onchange="loadHistory()">
+                    <option value="">-- Chọn thiết bị --</option>
+                </select>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Thời gian</th>
+                        <th>Điện áp (V)</th>
+                        <th>Dòng điện (A)</th>
+                        <th>Công suất (W)</th>
+                        <th>Tiêu thụ (kWh)</th>
+                        <th>Chi phí (VNĐ)</th>
+                    </tr>
+                </thead>
+                <tbody id="historyBody"></tbody>
+            </table>
+        </div>
+
+        <!-- ===== PAGE: ALERTS ===== -->
+        <div id="page-alerts" class="page">
+            <ul class="alert-list" id="alertList"></ul>
+        </div>
+    </div>
+
+    <script>
+        // ===== STATE =====
+        let chartData = [];
+        let statsPeriod = 'day';
+        let liveChart, statsChartInstance, energyChartInstance;
+
+        // ===== WEB NOTIFICATION =====
+        function requestNotifPermission() {
+            if (!('Notification' in window)) {
+                alert('Trình duyệt không hỗ trợ Web Notification');
+                return;
+            }
+            Notification.requestPermission().then(perm => {
+                updateNotifButton(perm);
+                if (perm === 'granted') {
+                    new Notification('Smart Energy Monitor', { body: 'Đã bật thông báo cảnh báo!', icon: '⚡' });
+                }
+            });
+        }
+        function updateNotifButton(perm) {
+            const btn = document.getElementById('notifBtn');
+            if (!btn) return;
+            if (perm === 'granted') { btn.textContent = '🔔 Thông báo đang bật'; btn.style.background = 'rgba(76,175,80,0.3)'; }
+            else if (perm === 'denied') { btn.textContent = '🔕 Bị chặn'; btn.style.background = 'rgba(244,67,54,0.3)'; }
+            else { btn.textContent = '🔔 Bật thông báo'; btn.style.background = 'transparent'; }
+        }
+        function showBrowserNotification(title, body) {
+            if ('Notification' in window && Notification.permission === 'granted') {
+                new Notification(title, { body, icon: '⚡', tag: 'alert-' + Date.now() });
+            }
+        }
+
+        // ===== MQTT STATUS =====
+        async function checkMQTTStatus() {
+            try {
+                const res = await fetch('/api/mqtt-status');
+                const data = await res.json();
+                const el = document.getElementById('mqttStatus');
+                if (data.connected) { el.textContent = 'MQTT: ✓ Connected'; el.style.background = 'rgba(76,175,80,0.4)'; }
+                else if (data.enabled) { el.textContent = 'MQTT: Connecting...'; el.style.background = 'rgba(255,152,0,0.3)'; }
+                else { el.textContent = 'MQTT: Disabled'; el.style.background = 'rgba(255,255,255,0.1)'; }
+            } catch (e) { document.getElementById('mqttStatus').textContent = 'MQTT: Error'; }
+        }
+
+        // ===== NAVIGATION =====
+        function showPage(name, btn) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('page-' + name).classList.add('active');
+            document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            if (name === 'statistics') loadStatistics();
+            if (name === 'history') loadHistory();
+            if (name === 'alerts') loadAlerts();
+        }
+
+        // ===== INIT LIVE CHART =====
+        function initLiveChart() {
+            liveChart = new ApexCharts(document.querySelector("#liveChart"), {
+                chart: { type: 'line', height: 300, animations: { enabled: true, easing: 'linear', dynamicAnimation: { speed: 1000 } }, toolbar: { show: false } },
+                series: [{ name: 'Tổng công suất (W)', data: chartData }],
+                xaxis: { type: 'datetime', labels: { datetimeUTC: false } },
+                stroke: { curve: 'smooth', width: 3, colors: ['#FF9800'] },
+                markers: { size: 3 },
+                grid: { borderColor: '#e7e7e7' },
+                colors: ['#FF9800'],
+                tooltip: { x: { format: 'HH:mm:ss' } }
+            });
+            liveChart.render();
+        }
+
+        // ===== LOAD DASHBOARD =====
+        async function loadDashboard() {
+            try {
+                const res = await fetch('/api/dashboard');
+                const data = await res.json();
+
+                // Update summary
+                let totalP = 0;
+                data.devices.forEach(d => {
+                    if (d.latest_reading) totalP += d.latest_reading.power;
+                });
+                document.getElementById('totalPower').textContent = totalP;
+                document.getElementById('totalEnergy').textContent = data.total_energy?.toFixed(2) || '0';
+                document.getElementById('totalCost').textContent = (data.total_cost || 0).toLocaleString('vi-VN');
+                document.getElementById('activeDevices').textContent = data.devices.length;
+                document.getElementById('unreadAlerts').textContent = data.unread_alerts;
+
+                // Render device cards
+                const grid = document.getElementById('deviceGrid');
+                grid.innerHTML = '';
+                data.devices.forEach(d => {
+                    const r = d.latest_reading;
+                    const hasData = r && r.power > 0;
+                    grid.innerHTML += `
+                        <div class="device-card">
+                            <h4><span class="dot ${hasData ? 'dot-on' : 'dot-off'}"></span>${d.device_name}</h4>
+                            <div class="device-stats">
+                                <div class="stat"><label>Công suất</label><span>${hasData ? r.power : '--'}</span></div>
+                                <div class="stat"><label>Điện áp</label><span>${hasData ? r.voltage : '--'}</span></div>
+                                <div class="stat"><label>Dòng điện</label><span>${hasData ? r.current_amp : '--'}</span></div>
+                            </div>
+                            <div style="margin-top:10px;display:flex;justify-content:space-between;font-size:12px;color:#888;">
+                                <span>📍 ${d.location}</span>
+                                <span>Max: ${d.max_power}W</span>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                // Populate select dropdowns
+                populateDeviceSelects(data.devices);
+            } catch (err) {
+                console.error('Dashboard error:', err);
+            }
+        }
+
+        function populateDeviceSelects(devices) {
+            ['statsDevice', 'historyDevice'].forEach(id => {
+                const sel = document.getElementById(id);
+                const current = sel.value;
+                sel.innerHTML = '<option value="">-- Chọn thiết bị --</option>';
+                devices.forEach(d => {
+                    sel.innerHTML += `<option value="${d.device_id}" ${d.device_id === current ? 'selected' : ''}>${d.device_name}</option>`;
+                });
+            });
+        }
+
+        // ===== WEBSOCKET =====
+        function connectWebSocket() {
+            const wsHost = location.hostname || 'localhost';
+            const ws = new WebSocket(`ws://${wsHost}:8080`);
+
+            ws.onmessage = (event) => {
+                const d = JSON.parse(event.data);
+
+                if (d.type === 'live_update') {
+                    // Dữ liệu tổng hợp từ server
+                    if (d.total_power !== undefined) {
+                        document.getElementById('totalPower').textContent = d.total_power;
+                    }
+
+                    // Cập nhật chart với tổng công suất
+                    const ts = new Date(d.timestamp).getTime();
+                    chartData.push({ x: ts, y: d.total_power || 0 });
+                    if (chartData.length > 60) chartData.shift();
+                    if (liveChart) liveChart.updateSeries([{ data: chartData }]);
+
+                    // Refresh dashboard cards
+                    if (document.getElementById('page-dashboard').classList.contains('active')) {
+                        loadDashboard();
+                    }
+                }
+
+                // Alert
+                if (d.type === 'alert' || d.alert) {
+                    const msg = d.message || d.alert;
+                    const alertBox = document.getElementById('alertBox');
+                    alertBox.innerText = msg;
+                    alertBox.style.display = 'block';
+                    setTimeout(() => alertBox.style.display = 'none', 8000);
+                    showBrowserNotification('⚠️ Cảnh báo quá tải', msg);
+                }
+
+                // MQTT update - update single device card
+                if (d.type === 'mqtt_update') {
+                    if (document.getElementById('page-dashboard').classList.contains('active')) {
+                        loadDashboard();
+                    }
+                }
+            };
+
+            ws.onclose = () => {
+                console.log('WS disconnected. Reconnecting in 3s...');
+                setTimeout(connectWebSocket, 3000);
+            };
+        }
+
+        // ===== STATISTICS =====
+        function setStatsPeriod(period, btn) {
+            statsPeriod = period;
+            document.querySelectorAll('#page-statistics .stats-controls button').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            loadStatistics();
+        }
+
+        async function loadStatistics() {
+            const deviceId = document.getElementById('statsDevice').value;
+            if (!deviceId) {
+                document.getElementById('statsChart').innerHTML = '<p style="text-align:center;color:#999;padding:40px;">Chọn thiết bị để xem thống kê</p>';
+                document.getElementById('energyChart').innerHTML = '';
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/statistics/${deviceId}?period=${statsPeriod}`);
+                const data = await res.json();
+
+                const labels = data.map(d => {
+                    const t = d.time_bucket?.replace('T', ' ');
+                    if (!t) return '';
+                    if (statsPeriod === 'month') return t.substring(0, 7);
+                    if (statsPeriod === 'week') return t.substring(5, 10);
+                    return t.substring(11, 16);
+                });
+
+                // Stats chart - power avg/max
+                if (statsChartInstance) statsChartInstance.destroy();
+                statsChartInstance = new ApexCharts(document.querySelector("#statsChart"), {
+                    chart: { type: 'bar', height: 280, toolbar: { show: false } },
+                    series: [
+                        { name: 'Công suất TB (W)', data: data.map(d => d.avg_power) },
+                        { name: 'Công suất MAX (W)', data: data.map(d => d.max_power) }
+                    ],
+                    xaxis: { categories: labels, labels: { rotate: -45, style: { fontSize: '11px' } } },
+                    yaxis: { title: { text: 'Công suất (W)', style: { fontSize: '12px' } } },
+                    colors: ['#2196F3', '#E91E63'],
+                    plotOptions: { bar: { borderRadius: 4, columnWidth: '60%' } },
+                    stroke: { show: true, width: 0 },
+                    grid: { borderColor: '#f0f0f0' },
+                    tooltip: { shared: true, intersect: false },
+                    legend: { position: 'top', fontSize: '12px' }
+                });
+                statsChartInstance.render();
+
+                // Energy chart
+                if (energyChartInstance) energyChartInstance.destroy();
+                energyChartInstance = new ApexCharts(document.querySelector("#energyChart"), {
+                    chart: { type: 'area', height: 250, toolbar: { show: false } },
+                    series: [{ name: 'Điện năng (kWh)', data: data.map(d => d.total_energy) }],
+                    xaxis: { categories: labels, labels: { rotate: -45, style: { fontSize: '11px' } } },
+                    yaxis: { title: { text: 'Điện năng (kWh)', style: { fontSize: '12px' } } },
+                    colors: ['#4CAF50'],
+                    fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.1 } },
+                    stroke: { curve: 'smooth', width: 2 },
+                    grid: { borderColor: '#f0f0f0' },
+                    tooltip: { shared: true, intersect: false }
+                });
+                energyChartInstance.render();
+            } catch (err) {
+                console.error('Statistics error:', err);
+            }
+        }
+
+        // ===== HISTORY =====
+        async function loadHistory() {
+            const deviceId = document.getElementById('historyDevice').value;
+            if (!deviceId) {
+                document.getElementById('historyBody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:#999;padding:40px;">Chọn thiết bị để xem lịch sử</td></tr>';
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/readings/${deviceId}?limit=50`);
+                const data = await res.json();
+                const tbody = document.getElementById('historyBody');
+                tbody.innerHTML = '';
+                data.forEach(r => {
+                    tbody.innerHTML += `<tr>
+                        <td>${new Date(r.recorded_at).toLocaleString('vi-VN')}</td>
+                        <td>${r.voltage}</td>
+                        <td>${r.current_amp}</td>
+                        <td><strong>${r.power}</strong></td>
+                        <td>${r.energy_consumed?.toFixed(4)}</td>
+                        <td>${r.cost?.toLocaleString('vi-VN')}</td>
+                    </tr>`;
+                });
+            } catch (err) {
+                console.error('History error:', err);
+            }
+        }
+
+        // ===== ALERTS =====
+        async function loadAlerts() {
+            try {
+                const res = await fetch('/api/alerts?limit=50');
+                const data = await res.json();
+                const list = document.getElementById('alertList');
+                list.innerHTML = '';
+                if (data.length === 0) {
+                    list.innerHTML = '<li style="text-align:center;color:#999;">Chưa có cảnh báo nào</li>';
+                    return;
+                }
+                data.forEach(a => {
+                    list.innerHTML += `<li>
+                        <div class="alert-time">${new Date(a.created_at).toLocaleString('vi-VN')}</div>
+                        <div class="alert-msg">${a.message}</div>
+                    </li>`;
+                });
+            } catch (err) {
+                console.error('Alerts error:', err);
+            }
+        }
+
+        // ===== INIT =====
+        window.addEventListener('DOMContentLoaded', () => {
+            initLiveChart();
+            loadDashboard();
+            connectWebSocket();
+            setInterval(loadDashboard, 5000);
+            checkMQTTStatus();
+            setInterval(checkMQTTStatus, 30000);
+            if ('Notification' in window) updateNotifButton(Notification.permission);
+        });
+    </script>
+</body>
+</html>
