@@ -3,5 +3,4 @@ node_modules/
 ~$*.docx
 *.log
 pdf_extract.json
-HomeC.csv
 *.pdf
